@@ -816,6 +816,9 @@ fn rgba_byte_len(width: u32, height: u32, scale: u32) -> Result<usize, KernelErr
     width
         .checked_mul(height)
         .and_then(|pixels| pixels.checked_mul(4))
+        // Vec<u8> cannot represent more than isize::MAX bytes, even when
+        // the product fits usize. Reject before reaching its capacity panic.
+        .filter(|bytes| *bytes <= isize::MAX as usize)
         .ok_or(KernelError::ExportScale { scale })
 }
 
@@ -1198,6 +1201,19 @@ mod tests {
 
     fn doc() -> Document {
         Document::new(4, 2).unwrap()
+    }
+
+    #[test]
+    fn rgba_lengths_must_fit_the_vector_capacity() {
+        let edge = if usize::BITS == 64 {
+            1_600_000_000
+        } else {
+            24_000
+        };
+        assert_eq!(
+            rgba_byte_len(edge, edge, 1),
+            Err(KernelError::ExportScale { scale: 1 })
+        );
     }
 
     #[test]

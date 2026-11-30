@@ -4,11 +4,12 @@
  * The API key stays in the request header and is never written into the body.
  */
 
+import { fetchTextWithin, MODEL_REQUEST_TIMEOUT_MS, RequestTimeoutError } from "./request";
 import type { ChatTool } from "./catalog";
 import type { LanguageModel, ModelCompletion, ModelMessage, ModelToolCall } from "./turn";
 
 export class ProviderError extends Error {
-  readonly code: "MissingApiKey" | "BadUrl" | "Http" | "BadResponse";
+  readonly code: "MissingApiKey" | "BadUrl" | "Http" | "BadResponse" | "Timeout";
 
   constructor(code: ProviderError["code"], message: string) {
     super(message);
@@ -19,6 +20,8 @@ export class ProviderError extends Error {
 
 export interface OpenAiCompatibleOptions {
   apiKey: string;
+  /** Total response deadline; defaults to five seconds beyond the local proxy. */
+  timeoutMs?: number;
   /** API root, for example `https://api.openai.com/v1`. */
   baseUrl: string;
   /** Test seam. Production uses the platform `fetch`. */
@@ -31,11 +34,13 @@ export interface OpenAiCompatibleOptions {
  */
 export class OpenAiCompatibleProvider implements LanguageModel {
   private readonly apiKey: string;
+  private readonly timeoutMs: number;
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: OpenAiCompatibleOptions) {
     this.apiKey = options.apiKey.trim();
+    this.timeoutMs = options.timeoutMs ?? MODEL_REQUEST_TIMEOUT_MS + 5_000;
     this.baseUrl = options.baseUrl.trim();
     // Calling `fetch` as a method drops the window receiver and throws
     // "illegal invocation" in the browser. A wrapper keeps the real fetch bound.
@@ -59,20 +64,23 @@ export class OpenAiCompatibleProvider implements LanguageModel {
       parallel_tool_calls: false,
     };
     let response: Response;
+    let text: string;
     try {
-      response = await this.fetchImpl(url, {
+      ({ response, text } = await fetchTextWithin(this.fetchImpl, url, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
-      });
+      }, this.timeoutMs));
     } catch (error) {
+      if (error instanceof RequestTimeoutError) {
+        throw new ProviderError("Timeout", error.message);
+      }
       const detail = error instanceof Error ? error.message : "网络请求失败";
       throw new ProviderError("Http", `无法连接模型接口：${detail}`);
     }
-    const text = await response.text();
     if (!response.ok) {
       throw new ProviderError("Http", httpFailure(response.status, text));
     }

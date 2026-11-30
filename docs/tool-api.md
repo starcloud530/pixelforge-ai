@@ -106,7 +106,7 @@ Kernel errors pass through. `code` is `KernelError::code()` and `message` is its
 | `OpenGesture` | A gesture is already open, or redo was requested during a modified gesture. |
 | `MaskMissing` | No stored selection for intersect, subtract or `selection: true` on preview or diff. |
 | `SelectionProtected` | A move or part transformation would take a protected cell outside the selection. |
-| `ExportScale` | Scale is zero or the scaled image exceeds PNG dimensions. |
+| `ExportScale` | Scale is zero, the scaled image exceeds PNG dimensions, or the RGBA byte length exceeds the platform vector capacity. |
 | `SheetColumns` | Sheet has zero columns or is too wide to encode as PNG. |
 | `ProjectFile` | Invalid version 1 project, including malformed selection masks, tags, parts, anchors, curves or constraints. |
 | `AsepriteFile` | Truncated or malformed Aseprite data, invalid magic, unreadable layers/cels or a compressed cel that cannot be decoded. |

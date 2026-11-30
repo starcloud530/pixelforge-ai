@@ -1,0 +1,728 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "baseline": "58185778604f8ee6a435d37478127a4f6294bac2",
+  "upstreamChangesSinceLastAudit": 0,
+  "branch": "review/main-20261130",
+  "status": "local combined fix verified; not pushed or merged",
+  "newFinding": {
+    "priority": "P2",
+    "component": "RGBA export sizing",
+    "impact": "Extreme export parameters terminate the native CLI and trap the WASM instance instead of returning a structured error",
+    "before": {
+      "cliExit": 101,
+      "wasmTrapped": true,
+      "newKernelAndCliTestsExit": 101
+    },
+    "fix": "Reject byte lengths beyond platform vector capacity before allocation; preserve ExportScale response and input/output files",
+    "scopeLimit": "Representability check only, not a physical-memory budget"
+  },
+  "carriedFix": {
+    "originalCommit": "cb8298b282ffcf837ca212e12c237aea3a67f860",
+    "issueComment": "https://github.com/starcloud530/pixelforge-ai/issues/163#issuecomment-7090434529",
+    "description": "Complete HTTP-response deadlines and timeout recovery",
+    "carriedFilesEqualOriginal": true
+  },
+  "counts": {
+    "baselineRust": 442,
+    "fixedRust": 444,
+    "fixedRust183": 444,
+    "baselineFrontend": 13,
+    "fixedFrontend": 18,
+    "fixedFrontendNode20": 18,
+    "fixedFrontendNode22": 18,
+    "playerJavaScript": 17,
+    "quickCli": 8,
+    "smokeCli": 25,
+    "markdownFiles": 55,
+    "toolNames": 94
+  },
+  "baselineChecks": [
+    {
+      "name": "wasm-target",
+      "command": [
+        "rustup",
+        "target",
+        "add",
+        "wasm32-unknown-unknown"
+      ],
+      "exit": 0,
+      "seconds": 0.04
+    },
+    {
+      "name": "fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit": 0,
+      "seconds": 0.44
+    },
+    {
+      "name": "clippy-normal",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked"
+      ],
+      "exit": 0,
+      "seconds": 7.6
+    },
+    {
+      "name": "clippy-strict",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit": 0,
+      "seconds": 2.63
+    },
+    {
+      "name": "rust-tests",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--locked",
+        "--no-fail-fast"
+      ],
+      "exit": 0,
+      "seconds": 28.08
+    },
+    {
+      "name": "rust-build",
+      "command": [
+        "cargo",
+        "build",
+        "--workspace",
+        "--locked"
+      ],
+      "exit": 0,
+      "seconds": 0.04
+    },
+    {
+      "name": "quick",
+      "command": [
+        "python3",
+        "scripts/checks.py",
+        "quick",
+        "--no-build",
+        "--artifacts",
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130/quick"
+      ],
+      "exit": 0,
+      "seconds": 0.62
+    },
+    {
+      "name": "smoke",
+      "command": [
+        "python3",
+        "scripts/checks.py",
+        "smoke",
+        "--no-build",
+        "--artifacts",
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130/smoke"
+      ],
+      "exit": 0,
+      "seconds": 0.68
+    },
+    {
+      "name": "web-build",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "build"
+      ],
+      "exit": 0,
+      "seconds": 21.8
+    },
+    {
+      "name": "landing-build",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "build:landing"
+      ],
+      "exit": 0,
+      "seconds": 2.48
+    },
+    {
+      "name": "frontend-tests",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "test"
+      ],
+      "exit": 0,
+      "seconds": 13.63
+    },
+    {
+      "name": "frontend-node20",
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@20",
+        "--package=pnpm@10.34.9",
+        "--",
+        "pnpm",
+        "test"
+      ],
+      "exit": 0,
+      "seconds": 15.26
+    },
+    {
+      "name": "player-browser",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "test:browser"
+      ],
+      "exit": 0,
+      "seconds": 6.08
+    },
+    {
+      "name": "docs-build",
+      "command": [
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261123/tooling/docs-venv/bin/mkdocs",
+        "build",
+        "--strict"
+      ],
+      "exit": 0,
+      "seconds": 1.3
+    },
+    {
+      "name": "docs-consistency",
+      "command": [
+        "python3",
+        "scripts/check_docs.py"
+      ],
+      "exit": 0,
+      "seconds": 0.03
+    },
+    {
+      "name": "diff",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "seconds": 0.03
+    }
+  ],
+  "fixedChecks": [
+    {
+      "name": "wasm-target",
+      "command": [
+        "rustup",
+        "target",
+        "add",
+        "wasm32-unknown-unknown"
+      ],
+      "exit": 0,
+      "seconds": 0.02
+    },
+    {
+      "name": "fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit": 0,
+      "seconds": 0.26
+    },
+    {
+      "name": "clippy-normal",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked"
+      ],
+      "exit": 0,
+      "seconds": 2.63
+    },
+    {
+      "name": "clippy-strict",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit": 0,
+      "seconds": 2.65
+    },
+    {
+      "name": "rust-tests",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--locked",
+        "--no-fail-fast"
+      ],
+      "exit": 0,
+      "seconds": 24.28
+    },
+    {
+      "name": "rust-build",
+      "command": [
+        "cargo",
+        "build",
+        "--workspace",
+        "--locked"
+      ],
+      "exit": 0,
+      "seconds": 0.04
+    },
+    {
+      "name": "quick",
+      "command": [
+        "python3",
+        "scripts/checks.py",
+        "quick",
+        "--no-build",
+        "--artifacts",
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130/quick"
+      ],
+      "exit": 0,
+      "seconds": 0.61
+    },
+    {
+      "name": "smoke",
+      "command": [
+        "python3",
+        "scripts/checks.py",
+        "smoke",
+        "--no-build",
+        "--artifacts",
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130/smoke"
+      ],
+      "exit": 0,
+      "seconds": 0.67
+    },
+    {
+      "name": "web-build",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "build"
+      ],
+      "exit": 0,
+      "seconds": 16.58
+    },
+    {
+      "name": "landing-build",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "build:landing"
+      ],
+      "exit": 0,
+      "seconds": 1.61
+    },
+    {
+      "name": "frontend-tests",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "test"
+      ],
+      "exit": 0,
+      "seconds": 13.82
+    },
+    {
+      "name": "frontend-node20",
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@20",
+        "--package=pnpm@10.34.9",
+        "--",
+        "pnpm",
+        "test"
+      ],
+      "exit": 0,
+      "seconds": 14.06
+    },
+    {
+      "name": "player-browser",
+      "command": [
+        "npx",
+        "--yes",
+        "pnpm@10.34.9",
+        "test:browser"
+      ],
+      "exit": 0,
+      "seconds": 5.37
+    },
+    {
+      "name": "docs-build",
+      "command": [
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261123/tooling/docs-venv/bin/mkdocs",
+        "build",
+        "--strict"
+      ],
+      "exit": 0,
+      "seconds": 1.02
+    },
+    {
+      "name": "docs-consistency",
+      "command": [
+        "python3",
+        "scripts/check_docs.py"
+      ],
+      "exit": 0,
+      "seconds": 0.03
+    },
+    {
+      "name": "diff",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "seconds": 0.03
+    }
+  ],
+  "followupChecks": [
+    {
+      "name": "docs-final",
+      "command": [
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261123/tooling/docs-venv/bin/mkdocs",
+        "build",
+        "--strict"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "docs-check-final",
+      "command": [
+        "python3",
+        "scripts/check_docs.py"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "docs-browser-final",
+      "command": [
+        "node",
+        "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130/docs-browser.cjs"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "diff-final",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0
+    }
+  ],
+  "rust183": {
+    "command": [
+      "cargo",
+      "+1.83.0",
+      "test",
+      "--workspace",
+      "--locked",
+      "--no-fail-fast"
+    ],
+    "exit": 0,
+    "seconds": 32.89
+  },
+  "clippyWarnings": 0,
+  "environment": {
+    "system": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "rust": [
+      "1.100.0",
+      "1.83.0"
+    ],
+    "node": [
+      "26.13.0",
+      "20 series",
+      "22 series"
+    ],
+    "pnpm": "10.34.9",
+    "python": {
+      "auditScripts": "3.15.2",
+      "documentationVenv": "3.9.6"
+    },
+    "browser": "Chrome 158.0.8127.37"
+  },
+  "performance": {
+    "profile": "release",
+    "binarySha256": "74facc98256ea3e132b2dbed180e4e34d51baa4858531caed8142dda77027a30",
+    "fixtureSha256": {
+      "clip-32-8.json": "22504cf6a74800dc513b1c7ec3252b79c62e25e96def4bb561d7a9fb2104e42a",
+      "clip-64-16.json": "c02de27d766ae424682329e440309843b1b162b2980152c1fa8b291fad7b511e",
+      "clip-256-32.json": "f62bb533f3e97e5f29562001822d6044ef460b8f3f23ce1b8bbcfd83aa7c776b"
+    },
+    "source": {
+      "name": "generated-source.png",
+      "bytes": 889991,
+      "sha256": "7c6edb8a7d9fa4d2f3275431629b6a16b5dc5d9f6f5d35a698a2ed1af1e6c64f"
+    },
+    "repeats": 5,
+    "cases": [
+      {
+        "name": "scene-32x32-8frames",
+        "medianMs": 3.226,
+        "p95Ms": 3.458,
+        "peakRssBytes": 6340608,
+        "projectBytes": 91535
+      },
+      {
+        "name": "preview-32x32-8frames",
+        "medianMs": 9.792,
+        "p95Ms": 10.703,
+        "peakRssBytes": 6848512,
+        "projectBytes": 91535
+      },
+      {
+        "name": "sheet-32x32-8frames",
+        "medianMs": 10.702,
+        "p95Ms": 10.953,
+        "peakRssBytes": 6651904,
+        "projectBytes": 91535
+      },
+      {
+        "name": "apng-32x32-8frames",
+        "medianMs": 10.792,
+        "p95Ms": 11.894,
+        "peakRssBytes": 6799360,
+        "projectBytes": 91535
+      },
+      {
+        "name": "scene-64x64-16frames",
+        "medianMs": 5.701,
+        "p95Ms": 6.053,
+        "peakRssBytes": 9830400,
+        "projectBytes": 722800
+      },
+      {
+        "name": "preview-64x64-16frames",
+        "medianMs": 12.865,
+        "p95Ms": 13.886,
+        "peakRssBytes": 10338304,
+        "projectBytes": 722800
+      },
+      {
+        "name": "sheet-64x64-16frames",
+        "medianMs": 12.757,
+        "p95Ms": 12.774,
+        "peakRssBytes": 10027008,
+        "projectBytes": 722800
+      },
+      {
+        "name": "apng-64x64-16frames",
+        "medianMs": 13.762,
+        "p95Ms": 13.777,
+        "peakRssBytes": 10452992,
+        "projectBytes": 722800
+      },
+      {
+        "name": "scene-256x256-32frames",
+        "medianMs": 81.415,
+        "p95Ms": 81.855,
+        "peakRssBytes": 119980032,
+        "projectBytes": 23071538
+      },
+      {
+        "name": "preview-256x256-32frames",
+        "medianMs": 77.096,
+        "p95Ms": 77.843,
+        "peakRssBytes": 120782848,
+        "projectBytes": 23071538
+      },
+      {
+        "name": "sheet-256x256-32frames",
+        "medianMs": 78.529,
+        "p95Ms": 79.206,
+        "peakRssBytes": 128598016,
+        "projectBytes": 23071538
+      },
+      {
+        "name": "apng-256x256-32frames",
+        "medianMs": 79.163,
+        "p95Ms": 80.478,
+        "peakRssBytes": 121864192,
+        "projectBytes": 23071538
+      },
+      {
+        "name": "convert-center-sample-to64x64",
+        "medianMs": 30.803,
+        "p95Ms": 31.72,
+        "peakRssBytes": 32260096
+      },
+      {
+        "name": "convert-dominant-to64x64",
+        "medianMs": 50.785,
+        "p95Ms": 52.755,
+        "peakRssBytes": 29982720
+      },
+      {
+        "name": "convert-kmeans-to64x64",
+        "medianMs": 110.644,
+        "p95Ms": 111.043,
+        "peakRssBytes": 26525696
+      },
+      {
+        "name": "convert-contrast-outline-to64x64",
+        "medianMs": 56.679,
+        "p95Ms": 57.795,
+        "peakRssBytes": 45940736
+      },
+      {
+        "name": "convert-grid-snap-to64x64",
+        "medianMs": 52.711,
+        "p95Ms": 54.266,
+        "peakRssBytes": 24297472
+      }
+    ],
+    "player": {
+      "startupMs": 30.242,
+      "name": "player-edit-to-snapshot",
+      "medianMs": 212.934,
+      "p95Ms": 216.042,
+      "peakRssBytes": null
+    },
+    "rawReportSha256": "3458ea349a18bc5faa67935e53d631e08ab4f23a18717efa68add1a3a36358f9",
+    "baselineOutputComparison": {
+      "baselineSource": "58185778604f8ee6a435d37478127a4f6294bac2",
+      "baselineBinarySha256": "5954b7a1c8d8dd5e4ea9fe53508e33a65753d168cdaa26e96b958abbc30633e5",
+      "fixedBinarySha256": "74facc98256ea3e132b2dbed180e4e34d51baa4858531caed8142dda77027a30",
+      "allMatch": true,
+      "checks": [
+        {
+          "case": "scene",
+          "sha256": "29b468eab1dfc10f9d8e4724ca4a24d1d4cb4c6a75b05486488ac8ef453e74d4",
+          "matchesFixed": true
+        },
+        {
+          "case": "preview",
+          "sha256": "999a6391a06da475eaf6f45c2bfba6dc4b9b87a835284c9f3513fa5cf4f34d4a",
+          "matchesFixed": true
+        },
+        {
+          "case": "sheet",
+          "sha256": "dfab5cc85fbda954375346f09b685ffc1e754066378717ce2ef38d0148506df0",
+          "matchesFixed": true
+        },
+        {
+          "case": "apng",
+          "sha256": "179453cf98c0fd5ea4c9776baa734e5936ef3f5653956b51b9c2152f3dcb8b1e",
+          "matchesFixed": true
+        },
+        {
+          "case": "center-sample",
+          "sha256": "df270d3ab939ed200d52d28a4d0098b98465683e863abe48d451b56586faeeeb",
+          "matchesFixed": true
+        },
+        {
+          "case": "dominant",
+          "sha256": "b4731aa1379172560d002d65e0285f11c6a6f44ef22cae2cab4a9d3f1a448898",
+          "matchesFixed": true
+        },
+        {
+          "case": "kmeans",
+          "sha256": "631a6f789c57abc01ca3c3b7e1e3752e9d7af16f543f492c85647107f9a1f855",
+          "matchesFixed": true
+        },
+        {
+          "case": "contrast-outline",
+          "sha256": "d6b1aea3f1ecba15d0ba4b009e99dc89124fe82bb1c94b4c98dbbef85d071bbe",
+          "matchesFixed": true
+        },
+        {
+          "case": "grid-snap",
+          "sha256": "d09bf1a4085a9265d44d4e5e044056a1c794345c03fddcc2d196e3e1ec594330",
+          "matchesFixed": true
+        }
+      ],
+      "timingComparison": false
+    },
+    "note": "Measured timings are not a paired before/after latency comparison"
+  },
+  "docsRenderedLinks": {
+    "htmlPages": 31,
+    "brokenFragmentLinks": [],
+    "mismatchedLocaleSectionAnchors": []
+  },
+  "remoteBaselineCi": {
+    "url": "https://github.com/starcloud530/pixelforge-ai/actions/runs/44881301062",
+    "scope": "Historical baseline CI, not fresh validation of this unpublished patch"
+  },
+  "limitations": [
+    "No new remote matrix; Windows/Linux not rerun for this patch",
+    "Real model services, Firefox/Safari, live Pages/CDN and release installers not verified this round",
+    "Physical-memory budgets, response-size limits and worst-case long clips remain incomplete",
+    "Multi-file transactions and full parameter-schema equivalence remain outside completed coverage",
+    "Visual benchmark and aesthetic blind review not performed"
+  ],
+  "artifactDirectory": "/Users/jiang/projects/codex/pixel-generate/artifacts/weekly-20261130",
+  "artifactSha256": {
+    "docs-browser.log": "61fc4a7032314337095ad38208fdd9298a64f0ede51b0d9d0360819582f6d41f",
+    "performance.log": "64c53b1184b76c4009956ffad55c8d0f9dc43829b71ee799cab0fe86aff8459d",
+    "wasm-target.log": "2c90ce2f37a4e805799561f45e5eab35adbca700c521ce98f460e97aa5aa7d24",
+    "docs-final.log": "237284eda9b50e8f5785e2e8b872225c6f05ec5dd7a43d64dc8124969bb322eb",
+    "rust-build.log": "a13905646e2aed93ec6ea9ed6ac91490a4e01f91af0215c3965279a910612149",
+    "clippy-normal.log": "cd90ab657def248df113039fbaf4c735c313b26ad064ac0035c8f0cd105808c4",
+    "docs-consistency.log": "ffd4495e54293384513a070b259ef1b7b19a4d6c8f8f88e8489ad5033f38a7ba",
+    "docs-build.log": "39f63724a9837d4c065ad9e3658c2763e5f514bcfb6e145b048f37a6a919ef67",
+    "frontend-node22.log": "8cc4f169674c031da661fa5c7015349df122af2eb88b6467a21c63ba9796f22d",
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "clippy-strict.log": "df4027b602867b4becec61b8bf7b945120f09439670c9daa871580e8130312fe",
+    "frontend-node20.log": "0497ca296f2722b2ff372dfc4c1be1f19035e50196bde97bc59ee350afd3feda",
+    "quick.log": "6d8879b92477ef84644b2ce948863b3a65ae11e13753151543ad48607689a5e1",
+    "docs-browser-final.log": "f8549f147f6314b2c1f16a63c80d087a953f4eeb54df3b9087b468a43cfb49b6",
+    "rust-tests.log": "b5dd252fdf91ca30e631cb2f9792b973ebba2f2bb51db1c32ae658366ec65bfa",
+    "diff-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "smoke.log": "f5e629680afdc020c2d313285d351d77874d3504535e7ec454efcfed0ce428c9",
+    "landing-build.log": "b376c655f928e3e8ff7575a820e5108f52f6c3df51564b7a6b8b56674eb9ea28",
+    "install-rust183.log": "58d7f5368467c6560186df5ef02a9ed29321dbc9ccfa0fa40528b91462610b5c",
+    "release-build.log": "e63d3c29faeed4bc92da7a938fe583df592d1aa621ea0aa4da246f6a558cabeb",
+    "before-kernel-capacity.log": "d7b2b592f03beaa45141c02297660db2e4c64971f21e23376c1ac9bc82a460af",
+    "rust183-tests.log": "28d1e39c9c760056f16d6809fa2a42a4fa0173c48244c3adc25a00fcadd6fb11",
+    "frontend-tests.log": "bcee01ea0aa445eeda34b7d1139122044fe44ade2a36537e058078cb7178a700",
+    "web-build.log": "4cfd6222269aede8dc99c1f1826d15fb7715f1d74ed511ed5b45fd49331137bb",
+    "before-cli-capacity.log": "b62e151713c12845aa0f22c1a5f4705250f4aada9f389059e8141327e0ff91d8",
+    "docs-check-final.log": "ffd4495e54293384513a070b259ef1b7b19a4d6c8f8f88e8489ad5033f38a7ba",
+    "player-browser.log": "e6428d707166557638299d7a8e67b585a6a25dfae635c3ccaf422bc1d41d7790",
+    "before-wasm-capacity.log": "9f1a8e68f18f06a8ae06939292214e04573992be7bd71f8a5d4d4225cfb53104",
+    "install-node.log": "68dff4e3f10cab997ac958102981a81fe5fb71078a6cd7d9561984bba8279edf",
+    "diff.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

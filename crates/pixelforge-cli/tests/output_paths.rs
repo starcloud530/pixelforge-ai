@@ -278,3 +278,33 @@ fn tileset_and_tilemap_exports_protect_inputs_before_writing_metadata() {
     assert_eq!(fs::read(&map).unwrap(), before);
     assert!(!tmj.exists());
 }
+
+#[test]
+fn oversized_preview_returns_json_and_preserves_existing_files() {
+    let scratch = Scratch::new();
+    let input = scratch.path("hero.json");
+    let output = scratch.path("preview.png");
+    project(&input);
+    fs::write(&output, b"previous artifact").unwrap();
+    let before = fs::read(&input).unwrap();
+    let result = run(&[
+        "preview",
+        "--project",
+        text(&input),
+        "--output",
+        text(&output),
+        "--scale",
+        "100000000",
+    ]);
+    assert_eq!(
+        result.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let body: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(body["ok"], false);
+    assert_eq!(body["error"]["code"], "ExportScale");
+    assert_eq!(fs::read(&input).unwrap(), before);
+    assert_eq!(fs::read(&output).unwrap(), b"previous artifact");
+}

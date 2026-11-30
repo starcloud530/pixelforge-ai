@@ -22,6 +22,8 @@ A nonempty value in the running environment takes precedence over the file. For 
 
 The browser posts to the same-origin path `/api/ai/chat/completions`. The proxy appends `/chat/completions` to the configured API root and sends the key in the Authorization header. The provider receives the prompt, tool definitions and `inspect` output, including current pixel indices, palette and frame metadata. Choose a provider appropriate for the artwork in the open project.
 
+The proxy aborts an upstream request after 120 seconds, including reading the response body, and returns HTTP 504. The browser adapter has a 125-second deadline. On timeout, the turn reports an error; inspect the current state before retrying. A successful retry starts a fresh request.
+
 ## Execute and inspect a turn { #run-a-turn }
 
 1. The adapter reads `inspect`. If a gesture is still open, finish it and retry.

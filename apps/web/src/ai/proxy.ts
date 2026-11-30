@@ -6,6 +6,7 @@
 
 import { DEFAULT_AI_MODEL, readAiEndpoint, type EnvMap } from "./config";
 import { completionsUrl } from "./provider";
+import { fetchTextWithin, MODEL_REQUEST_TIMEOUT_MS, RequestTimeoutError } from "./request";
 
 export interface ProxyResult {
   status: number;
@@ -37,6 +38,8 @@ export async function forwardChatCompletion(input: {
   body: string;
   env: EnvMap;
   fetchImpl?: typeof fetch;
+  /** Covers headers and body; defaults to two minutes. */
+  timeoutMs?: number;
 }): Promise<ProxyResult> {
   const endpoint = readAiEndpoint(input.env);
   if (!endpoint) {
@@ -58,20 +61,23 @@ export async function forwardChatCompletion(input: {
   }
   const fetchImpl = input.fetchImpl ?? ((request, init) => fetch(request, init));
   try {
-    const response = await fetchImpl(url, {
+    const { response, text } = await fetchTextWithin(fetchImpl, url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${endpoint.apiKey}`,
         "Content-Type": "application/json",
       },
       body,
-    });
+    }, input.timeoutMs ?? MODEL_REQUEST_TIMEOUT_MS);
     return {
       status: response.status,
       contentType: response.headers.get("content-type") ?? "application/json",
-      body: await response.text(),
+      body: text,
     };
   } catch (error) {
+    if (error instanceof RequestTimeoutError) {
+      return jsonResult(504, { error: { message: error.message } });
+    }
     const detail = error instanceof Error ? error.message : "网络请求失败";
     return jsonResult(502, { error: { message: `无法连接模型接口：${detail}` } });
   }

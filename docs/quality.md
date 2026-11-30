@@ -33,6 +33,8 @@ Lock identity uses the canonical parent and stable filename. This avoids relying
 
 Each file uses a temporary file and atomic replacement. Multi-file products such as a PNG and atlas, map and TMJ, PNG sequences or project and checkpoint publish individually. A later failure can leave an earlier file published.
 
+RGBA export buffers whose length cannot fit the platform vector capacity are rejected with `ExportScale` before allocation. This checks representability, not available physical memory: smaller but impractical exports and large batches can still exhaust memory.
+
 ## Measure performance { #_5 }
 
 ```bash
