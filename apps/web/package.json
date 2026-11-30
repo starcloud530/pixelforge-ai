@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "pretypecheck": "pnpm --dir ../.. run build:wasm",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json --noEmit && node --import tsx --test src/ai/turn.test.ts src/ai/proxy.test.ts",
+    "test": "tsc -p tsconfig.test.json --noEmit && node --import tsx --test src/ai/turn.test.ts src/ai/proxy.test.ts src/ai/request.test.ts",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
   "dependencies": {

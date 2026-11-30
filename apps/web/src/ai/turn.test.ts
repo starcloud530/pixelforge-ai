@@ -511,3 +511,17 @@ test("a missing API key fails before any network call", async () => {
     doc.free();
   }
 });
+
+test("oversized RGBA exports return an error without trapping the real WASM document", () => {
+  const { doc, kernel } = openDocument(1, 1);
+  try {
+    const before = okResult(callDocumentTool(kernel, "inspect"));
+    const response = callDocumentTool(kernel, "previewFrame", { frame: 0, scale: 24000 });
+    assert.equal(response.ok, false);
+    if (!response.ok) assert.equal(response.error.code, "ExportScale");
+    assert.deepEqual(okResult(callDocumentTool(kernel, "inspect")), before);
+    assert.equal(callDocumentTool(kernel, "previewFrame", { frame: 0, scale: 1 }).ok, true);
+  } finally {
+    doc.free();
+  }
+});

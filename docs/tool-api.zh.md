@@ -106,7 +106,7 @@ Rust 与 WASM 返回紧凑的 JSON 字符串。CLI 将 JSON 写为以换行结�
 | `OpenGesture` | 已经有一个未结束的 gesture，或重做时 gesture 里已经有改动 |
 | `MaskMissing` | 没有存选区，却对它做 `intersect` / `subtract`，或 `previewFrame` / `diffFrames` 传了 `selection: true`。文档不变 |
 | `SelectionProtected` | `moveRect` 的源矩形或目标矩形有格子在选区外。部件变换时，挂接层上有非 0 格或其落点不在选区内。整次调用不写 |
-| `ExportScale` | 导出倍数是 0，或放大后的尺寸放不进一张 PNG |
+| `ExportScale` | 导出倍数是 0、放大后的尺寸放不进一张 PNG，或 RGBA 字节长度超过平台向量容量 |
 | `SheetColumns` | sprite sheet 的列数是 0，或那么多列放不进一张 PNG |
 | `ProjectFile` | `loadProject` 的文本不是 version 1 工程文件。`selection` 不是画布内的矩形蒙版，某个 `tags` 项的名字、区间、循环模式、重名不合法，某个 `parts` 项的名字、原点、层、锚点不合法，某个 `curves` 项的部件、通道、关键帧、缓动、数值不合法，或某个 `constraints` 项的名字、种类、部件、锚点名、钉点、环或重复驱动不合法时，也是这个码 |
 | `AsepriteFile` | `.aseprite` 字节截断、魔数不对、压缩 cel 解不开，或层 / cel 结构读不完 |
