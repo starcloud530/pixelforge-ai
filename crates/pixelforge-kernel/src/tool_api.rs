@@ -25,7 +25,7 @@ use crate::palette::IndexPolicy;
 use crate::palette_file::PaletteImportMode;
 use crate::palette_map::{ColorMerge, DroppedColor, MapReport};
 use crate::part::{LayerAttach, PartUpdate};
-use crate::raster::Connectivity;
+use crate::raster::{Connectivity, DitherPattern};
 use crate::scene::{self, CellBounds, CellChange, DiffSummary, DirtyRegion, ViewSummary};
 use crate::selection::{Mask, MaskOp, Selection};
 use crate::tag::{LoopMode, TagUpdate};
@@ -34,11 +34,36 @@ use crate::MAX_CANVAS_EDGE;
 
 // Named parser/loader results keep the internal data contract readable.
 type ParseFillRectResult = Result<(u16, u16, u16, u16, u8, Option<usize>), ToolFailure>;
+type ParseDitherRectResult = Result<
+    (
+        u16,
+        u16,
+        u16,
+        u16,
+        u8,
+        u8,
+        DitherPattern,
+        Option<u8>,
+        Option<usize>,
+    ),
+    ToolFailure,
+>;
 type ParseFillRectLikeResult = Result<(u16, u16, u16, u16, u8, Option<usize>), ToolFailure>;
 type ParseLineResult = Result<(u16, u16, u16, u16, u8, bool, Option<usize>), ToolFailure>;
 type ParseEllipseResult = Result<(u16, u16, u16, u16, u8, bool, Option<usize>), ToolFailure>;
 type ParsePolygonResult = Result<(Vec<(u16, u16)>, u8, bool, Option<usize>), ToolFailure>;
-type ParsePreviewResult = Result<(usize, u32, Option<usize>, Option<ViewScope>, bool), ToolFailure>;
+type ParsePreviewResult = Result<
+    (
+        usize,
+        u32,
+        Option<usize>,
+        Option<ViewScope>,
+        bool,
+        bool,
+        bool,
+    ),
+    ToolFailure,
+>;
 type ParseDiffResult = Result<(usize, usize, u32, Option<usize>, Option<ViewScope>), ToolFailure>;
 type ParseEraseRectResult = Result<(u16, u16, u16, u16, Option<usize>, bool), ToolFailure>;
 type ParseResizeResult = Result<(u16, u16, Option<(i32, i32)>), ToolFailure>;
@@ -55,6 +80,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "scene",
     "paint",
     "fillRect",
+    "ditherRect",
     "strokeRect",
     "line",
     "ellipse",
@@ -415,6 +441,57 @@ fn dispatch(document: &mut Document, call: &Call) -> Result<Value, ToolFailure> 
                 before,
                 false,
             ))
+        }
+        "ditherRect" => {
+            let report = take_report_dirty(tool, &mut params)?;
+            let (x, y, width, height, color_index, alt_color_index, pattern, only_index, layer) =
+                parse_dither_rect(params)?;
+            let written = document
+                .resolve_paint_index(color_index)
+                .map_err(ToolFailure::Kernel)?;
+            let written_alt = document
+                .resolve_paint_index(alt_color_index)
+                .map_err(ToolFailure::Kernel)?;
+            let before = snaps_if(document, report, &[document.active_frame()], layer)?;
+            match layer {
+                Some(layer) => document.dither_rect_on(
+                    layer,
+                    x,
+                    y,
+                    width,
+                    height,
+                    color_index,
+                    alt_color_index,
+                    pattern,
+                    only_index,
+                ),
+                None => document.dither_rect(
+                    x,
+                    y,
+                    width,
+                    height,
+                    color_index,
+                    alt_color_index,
+                    pattern,
+                    only_index,
+                ),
+            }
+            .map_err(ToolFailure::Kernel)?;
+            let mut note = clamp_note(color_index, written);
+            if alt_color_index != written_alt {
+                if let Some(obj) = note.as_object_mut() {
+                    obj.insert(
+                        "indexPolicy".to_string(),
+                        serde_json::json!(IndexPolicy::Clamp.as_str()),
+                    );
+                    obj.insert(
+                        "requestedAltIndex".to_string(),
+                        serde_json::json!(alt_color_index),
+                    );
+                    obj.insert("altColorIndex".to_string(), serde_json::json!(written_alt));
+                }
+            }
+            Ok(with_dirty(note, document, before, false))
         }
         "strokeRect" => {
             let report = take_report_dirty(tool, &mut params)?;
@@ -1138,7 +1215,8 @@ fn dispatch(document: &mut Document, call: &Call) -> Result<Value, ToolFailure> 
             Ok(apng_value(export))
         }
         "previewFrame" => {
-            let (frame, scale, layer, scope, compare) = parse_preview(params, document)?;
+            let (frame, scale, layer, scope, compare, grid, ruler) =
+                parse_preview(params, document)?;
             let pixels = document
                 .view_pixels(frame, layer)
                 .map_err(ToolFailure::Kernel)?;
@@ -1160,11 +1238,8 @@ fn dispatch(document: &mut Document, call: &Call) -> Result<Value, ToolFailure> 
                     Some(compared),
                 )
             } else {
-                let (png_width, png_height) = document
-                    .scaled_frame_size(scale)
-                    .map_err(ToolFailure::Kernel)?;
-                let png = document
-                    .export_view_png_masked(frame, scale, layer, mask)
+                let (png, png_width, png_height) = document
+                    .export_view_png_annotated(frame, scale, layer, mask, grid, ruler)
                     .map_err(ToolFailure::Kernel)?;
                 (png, png_width, png_height, None)
             };
@@ -1185,6 +1260,12 @@ fn dispatch(document: &mut Document, call: &Call) -> Result<Value, ToolFailure> 
                 "pngHeight": png_height,
                 "png": encode_base64(&png),
             });
+            if grid || ruler {
+                result["grid"] = serde_json::json!(true);
+            }
+            if ruler {
+                result["ruler"] = serde_json::json!(true);
+            }
             if let Some(compared) = compared {
                 result["compare"] = serde_json::json!(true);
                 result["panels"] = serde_json::json!(["rgba", "indexed"]);
@@ -2393,6 +2474,56 @@ fn parse_fill_rect(params: Value) -> ParseFillRectResult {
     parse_fill_rect_like("fillRect", params)
 }
 
+fn parse_dither_rect(params: Value) -> ParseDitherRectResult {
+    let map = expect_object("ditherRect", params)?;
+    reject_params(
+        "ditherRect",
+        &map,
+        &[
+            "x",
+            "y",
+            "width",
+            "height",
+            "colorIndex",
+            "altColorIndex",
+            "pattern",
+            "onlyIndex",
+            "layer",
+        ],
+    )?;
+    let (x, y, width, height) = rect_from("ditherRect", &map)?;
+    let color_index = require_u8("ditherRect", &map, "colorIndex")?;
+    let alt_color_index = require_u8("ditherRect", &map, "altColorIndex")?;
+    let pattern = match map.get("pattern") {
+        None => DitherPattern::Checker,
+        Some(Value::String(text)) => DitherPattern::parse(text).ok_or_else(|| {
+            invalid_params("ditherRect", "pattern must be checker, bayer25, or bayer75")
+        })?,
+        Some(_) => {
+            return Err(invalid_params(
+                "ditherRect",
+                "pattern must be checker, bayer25, or bayer75",
+            ));
+        }
+    };
+    let only_index = match map.get("onlyIndex") {
+        None => None,
+        Some(_) => Some(require_u8("ditherRect", &map, "onlyIndex")?),
+    };
+    let layer = optional_frame("ditherRect", &map, "layer")?;
+    Ok((
+        x,
+        y,
+        width,
+        height,
+        color_index,
+        alt_color_index,
+        pattern,
+        only_index,
+        layer,
+    ))
+}
+
 fn parse_fill_rect_like(tool: &str, params: Value) -> ParseFillRectLikeResult {
     let map = expect_object(tool, params)?;
     reject_params(
@@ -3367,6 +3498,8 @@ fn parse_preview(params: Value, document: &Document) -> ParsePreviewResult {
             "scale",
             "layer",
             "compare",
+            "grid",
+            "ruler",
             "selection",
             "x",
             "y",
@@ -3390,13 +3523,21 @@ fn parse_preview(params: Value, document: &Document) -> ParsePreviewResult {
         Some(Value::Bool(value)) => *value,
         Some(_) => return Err(invalid_params("previewFrame", "compare must be a boolean")),
     };
+    let grid = optional_bool("previewFrame", &map, "grid")?;
+    let ruler = optional_bool("previewFrame", &map, "ruler")?;
     if compare && (layer.is_some() || scope.is_some()) {
         return Err(invalid_params(
             "previewFrame",
             "compare draws the full composite; omit layer and any mask",
         ));
     }
-    Ok((frame, scale, layer, scope, compare))
+    if compare && (grid || ruler) {
+        return Err(invalid_params(
+            "previewFrame",
+            "compare draws the full composite; omit grid and ruler",
+        ));
+    }
+    Ok((frame, scale, layer, scope, compare, grid, ruler))
 }
 
 fn parse_diff(params: Value, document: &Document) -> ParseDiffResult {

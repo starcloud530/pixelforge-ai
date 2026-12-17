@@ -281,6 +281,14 @@ Writes an index, not RGB. A locked palette does not block paint. Optional `layer
 
 Fills an axis-aligned rectangle on the active frame with one palette index. `x` and `y` are the inclusive top-left cell. Writes an index, not RGB. A locked palette does not block the fill. Cells that already hold the index are not recorded. The rectangle is one undo step; an open gesture absorbs those cells. If any cell would fall outside the canvas, the call fails and writes nothing. A `width` or `height` of 0, a missing field, or a number outside `1..=65535` is `InvalidParams` (for example `fillRect: width must be an integer from 1 to 65535`).
 
+### `ditherRect` { #ditherrect }
+
+`ditherRect(x, y, width, height, colorIndex, altColorIndex, pattern?, onlyIndex?, layer?, reportDirty?)`
+
+Fills an axis-aligned rectangle on the active frame with a canvas-anchored 2×2 ordered dither between `colorIndex` and `altColorIndex`. `pattern` is `"checker"` (50%, default), `"bayer25"` (25% `altColorIndex`), or `"bayer75"` (75% `altColorIndex`). Because the pattern phase is anchored to canvas `(x, y)` coordinates, adjacent dithered rectangles stitch without seams. Optional `onlyIndex` (`0..=255`) skips cells on the target layer whose current stored index differs from `onlyIndex`, so shading can stay inside a flat block without overwriting outlines. Bounds, locked palettes, index 0 rejection on `colorIndex` / `altColorIndex`, selection masking, and the single undo step match `fillRect`.
+
+CLI: `pixelforge dither-rect`.
+
 ### `strokeRect` { #strokerect }
 
 `strokeRect(x, y, width, height, colorIndex, layer?, reportDirty?)`
@@ -1139,9 +1147,9 @@ Optional `scale` matches `exportPngSequence`. Optional `tag` plays that tag's ra
 
 ### `previewFrame` { #previewframe }
 
-`previewFrame(frame?, scale?, layer?, compare?, selection?, x?, y?, width?, height?, mask?)`
+`previewFrame(frame?, scale?, layer?, compare?, grid?, ruler?, selection?, x?, y?, width?, height?, mask?)`
 
-Optional `frame` (default active), `scale` (default 1) and `layer`. Omit the layer for the composite. Set `compare: true` for a side-by-side comparison. The active layer stays selected.
+Optional `frame` (default active), `scale` (default 1) and `layer`. Omit the layer for the composite. Set `compare: true` for a side-by-side comparison. Optional `grid: true` overlays 1px cell dividers and 5-cell major lines on the PNG when `scale >= 4`. Optional `ruler: true` implies `grid`, composites transparent cells over a dark view backdrop so light and dark strokes both stay legible, and adds a 20px top/left coordinate ruler bar (`pngWidth` and `pngHeight` grow by 20). Do not combine `grid` or `ruler` with `compare`. The active layer stays selected.
 
 Choose at most one scope. With no scope the full frame is used and the result omits `scope`, `mask` and `protected`.
 

@@ -283,6 +283,16 @@ CLI 的 `--dirty` 就是 `reportDirty: true`。不写这个旗标，结果里就
 
 错误：`OutOfBounds`、`PaletteIndex`、`LayerIndex`。可选 `layer` 与 `paint` 相同。
 
+### `ditherRect` { #ditherrect }
+
+`ditherRect(x, y, width, height, colorIndex, altColorIndex, pattern?, onlyIndex?, layer?, reportDirty?)`
+
+`params`：`x`、`y`、`width`、`height`（与 `fillRect` 相同）、`colorIndex`、`altColorIndex`（两个已有的不透明调色板索引，`1..=255`），可选 `pattern`（`"checker"` 缺省 50%、`"bayer25"` 25% 副索引、`"bayer75"` 75% 副索引），可选 `onlyIndex`（`0..=255`），可选 `layer`。
+
+在当前帧目标层上按画布绝对坐标 `(x, y)` 锚定的 2×2 有序抖动图案交替写入 `colorIndex` 与 `altColorIndex`，相邻多块抖动矩形拼接时不会产生奇偶错缝。传入 `onlyIndex` 时，仅覆写该层当前存储索引等于 `onlyIndex` 的格子，可直接在大色块内部铺设棋盘过渡而不会涂坏外轮廓线。边界、锁定调色板、索引 0 拒绝、选区保护与单步撤销均与 `fillRect` 一致。
+
+CLI：`pixelforge dither-rect`。
+
 ### `strokeRect` { #strokerect }
 
 `strokeRect(x, y, width, height, colorIndex, layer?, reportDirty?)`
@@ -1304,9 +1314,9 @@ CLI：`pixelforge export apng --project hero.json --output walk.apng --tag walk_
 
 ### `previewFrame` { #previewframe }
 
-`previewFrame(frame?, scale?, layer?, compare?, selection?, x?, y?, width?, height?, mask?)`
+`previewFrame(frame?, scale?, layer?, compare?, grid?, ruler?, selection?, x?, y?, width?, height?, mask?)`
 
-`params`：可选 `frame`（缺省为当前帧）、可选 `scale`（规则与 `exportPngSequence` 相同，缺省为 1）、可选 `layer`。不写 `layer` 时画合成图；写了就只画那一层，并且不改变 `activeLayer`。可选 `compare: true` 改成并排图，见下面。`compare: false` 和省略一样。
+`params`：可选 `frame`（缺省为当前帧）、可选 `scale`（规则与 `exportPngSequence` 相同，缺省为 1）、可选 `layer`。不写 `layer` 时画合成图；写了就只画那一层，并且不改变 `activeLayer`。可选 `compare: true` 改成并排图，见下面。`compare: false` 和省略一样。可选 `grid: true` 在 `scale >= 4` 时于预览 PNG 上叠加 1px 像素细网格与 5 格主网格线。可选 `ruler: true` 包含 `grid`，将透明格垫上深色观测底板以便同时看清黑白笔画，并在上方和左侧附加 20px 坐标刻度尺（`pngWidth` 与 `pngHeight` 各加 20）；CLI `--ruler` 同时在 stderr 的 ASCII 图旁输出行列刻度。`grid` 与 `ruler` 均为只读视图叠加，不改文档，也不能与 `compare: true` 同传。
 
 范围三选一，都省略就是整幅，结果里不出现 `scope`、`mask`、`protected`：
 

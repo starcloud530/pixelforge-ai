@@ -59,6 +59,53 @@ impl Connectivity {
     }
 }
 
+/// Canvas-anchored 2x2 ordered dither pattern for [`crate::Document::dither_rect`].
+///
+/// Patterns depend on canvas `(x, y)` coordinates rather than the rectangle's
+/// local origin, so adjacent or overlapping dithered rectangles stitch without
+/// phase seams.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DitherPattern {
+    /// 50/50 checkerboard: `(x + y) % 2 == 1` writes the alternate index.
+    Checker,
+    /// 25% alternate index: `(x % 2 == 1) && (y % 2 == 1)`.
+    Bayer25,
+    /// 75% alternate index: `!((x % 2 == 0) && (y % 2 == 0))`.
+    Bayer75,
+}
+
+impl DitherPattern {
+    /// `"checker"`, `"bayer25"`, or `"bayer75"`.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "checker" => Some(Self::Checker),
+            "bayer25" => Some(Self::Bayer25),
+            "bayer75" => Some(Self::Bayer75),
+            _ => None,
+        }
+    }
+
+    /// Stable parameter name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Checker => "checker",
+            Self::Bayer25 => "bayer25",
+            Self::Bayer75 => "bayer75",
+        }
+    }
+
+    /// True when canvas cell `(x, y)` selects `alt_color_index`.
+    pub fn uses_alt(self, x: u16, y: u16) -> bool {
+        let odd_x = (x & 1) == 1;
+        let odd_y = (y & 1) == 1;
+        match self {
+            Self::Checker => odd_x ^ odd_y,
+            Self::Bayer25 => odd_x && odd_y,
+            Self::Bayer75 => odd_x || odd_y,
+        }
+    }
+}
+
 /// Zingl's continuous Bresenham line, inclusive of both endpoints.
 ///
 /// A step may change x and y together. The cells stay 8-connected: each

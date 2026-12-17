@@ -175,7 +175,7 @@ pixelforge export tilemap --map map.json --tileset tiles.json --output map.png -
 
 ### 绘制剪影 { #pixelforge-draw }
 
-先用一种不透明色勾出剪影，按游戏中的实际尺寸检查轮廓。先补服装、皮肤或机械部件的大色块，再画细节。每一阶段用 `preview --scale 4` 对照。
+先用一种不透明色勾出剪影，按游戏中的实际尺寸检查轮廓。先补服装、皮肤或机械部件的大色块，用 `dither-rect --only-index` 铺设 2×2 有序抖色过渡（代替逐格点绘），再画细节。每一阶段用 `preview --scale 6 --ruler` 对照精确的 `(x, y)` 网格坐标。
 
 ### 复用姿势 { #shortest-edit-path }
 

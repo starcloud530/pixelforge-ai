@@ -52,14 +52,14 @@ description: >-
 
 每一阶段都跑 `preview` 子命令，并同时看两样东西：
 
-1. ASCII（stderr 或 `result.rows`）：破洞、外轮廓、头和身体各占多少行。
-2. `result.path` 的彩色 PNG（`--scale 4`，最近邻在内核里完成）。
+1. ASCII（stderr 或 `result.rows`）：破洞、外轮廓、头和身体各占多少行。传 `--ruler` 时 stderr 会直接标出 0 起算的行列号。
+2. `result.path` 的彩色 PNG（推荐 `--scale 6 --ruler` 或 `--scale 8 --ruler`，内核最近邻放大并附带 20px 坐标尺、5 格主网格线与深色透明底板，方便精确定位 `(x, y)` 并同时看清浅色高光与深色描边；最后看游戏原尺寸观感时再不带 `--ruler` 看一次纯图）。
 
 会改像素的命令上的 `--preview` 只有 ASCII，不写彩色 PNG。阶段检查用 `preview` 子命令。字形对照在 `pixelforge`：`.` 是透明。
 
 ```bash
-pixelforge preview --project hero.json --scale 4
-pixelforge preview --project hero.json --frame 1 --scale 4
+pixelforge preview --project hero.json --scale 6 --ruler
+pixelforge preview --project hero.json --frame 1 --scale 6 --ruler
 ```
 
 ### 1. 剪影（单色）
@@ -70,13 +70,13 @@ pixelforge preview --project hero.json --frame 1 --scale 4
 
 看 ASCII：身体内部不该有无意的 `.`。外轮廓要能单独读出是个人、是侧是正。读不出来就继续改剪影，不要上色。
 
-### 2. 色块
+### 2. 色块与有序抖色过渡
 
-皮肤、衣服、金属分成不同索引的大矩形。相邻色阶在彩色 PNG 里要分开。眼睛、牙、破布边缘还不要画。新颜色先 `palette add`，再画返回的索引。
+皮肤、衣服、金属分成不同索引的大矩形，并用阶梯递进（每 2–3 行偏移 1 格）或 `line --pixel-perfect` / `polygon` 打掉大矩形的横平竖直积木感（如斜肩、微倾躯干、开立双腿、圆弧头顶）。需要两档色阶做光影或布料过渡时，优先在铺好的平涂底色上调用一次 `dither-rect`（Tool API `ditherRect`），传 `--pattern checker|bayer25|bayer75` 与 `--only-index <底色索引>`，即可在不破坏外轮廓线的前提下批量生成与画布奇偶对齐的 2×2 棋盘抖色，禁止为棋盘格逐格连发几十次 `paint`。相邻色阶在彩色 PNG 里要分开。新颜色先 `palette add`，再画返回的索引。
 
-### 3. 细节
+### 3. 细节与破线高光（Sel-out）
 
-只有不是矩形的小东西才用 `paint`：眼睛、牙、布的裂口、一小块高光。手臂或掉落的道具用 `move-rect` 或 `copy-rect`，然后再 `preview`。
+只有不是矩形的小东西才用 `paint`：眼睛瞳孔与高光、鼻梁 1–2 格侧影、衣褶折痕、手指关节。对照 `preview --scale 6 --ruler` 的坐标尺逐部位精修时，注意在强受光边缘（如头发亮面、受光脸颊或肩袖高光侧）用中间色替代局部纯黑死框（Sel-out 破线高光），消除封闭粗黑框的呆板感。手臂或掉落的道具用 `move-rect` 或 `copy-rect`，然后再 `preview`。
 
 *Silhouette is one index, cut with rectangles. Flats separate materials. `paint` is for details. After each stage, open `result.path` and read the ASCII grid.*
 

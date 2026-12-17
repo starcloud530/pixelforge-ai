@@ -108,7 +108,7 @@ pub use palette_file::PaletteImportMode;
 pub use part::{Anchor, LayerAttach, Part, PartUpdate};
 pub use part_xform::PartPose;
 pub use project::{PROJECT_FORMAT, PROJECT_VERSION};
-pub use raster::Connectivity;
+pub use raster::{Connectivity, DitherPattern};
 pub use selection::{Mask, MaskOp, Selection};
 pub use tag::{LoopMode, Tag, TagUpdate};
 pub use tiles::{
