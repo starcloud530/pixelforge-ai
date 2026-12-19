@@ -392,6 +392,28 @@ impl Document {
         layer: Option<usize>,
         mask: Option<&Mask>,
     ) -> Result<Vec<u8>, KernelError> {
+        let (png, _, _) =
+            self.export_view_png_annotated(index, scale, layer, mask, false, false)?;
+        Ok(png)
+    }
+
+    /// Read-only preview PNG with optional cell grid and coordinate ruler margin.
+    ///
+    /// Neither overlay writes the document. `grid` draws 1px cell dividers and
+    /// 5-cell major lines when `scale >= 4`. `ruler` implies `grid` (when
+    /// `scale >= 4`), composites transparent cells over a dark view backdrop so
+    /// white and black strokes both stay legible, and adds a 20px top/left
+    /// coordinate ruler bar with 5-cell ticks and 0-based labels. Returns
+    /// `(png_bytes, png_width, png_height)`.
+    pub fn export_view_png_annotated(
+        &self,
+        index: usize,
+        scale: u32,
+        layer: Option<usize>,
+        mask: Option<&Mask>,
+        grid: bool,
+        ruler: bool,
+    ) -> Result<(Vec<u8>, u32, u32), KernelError> {
         let unscaled = match layer {
             Some(layer) => {
                 let pixels = self.layer_pixels(index, layer)?;
@@ -399,9 +421,27 @@ impl Document {
             }
             None => self.frame_rgba(index)?,
         };
-        let (width, height, rgba) =
+        let (width, height, mut rgba) =
             scale_rgba_masked(&unscaled, self.width(), self.height(), scale, mask)?;
-        Ok(encode_rgba_png(width, height, &rgba))
+        if !grid && !ruler {
+            return Ok((encode_rgba_png(width, height, &rgba), width, height));
+        }
+        if ruler {
+            apply_preview_backdrop(&mut rgba, self.width(), self.height(), scale);
+        }
+        if scale >= 4 {
+            overlay_cell_grid(&mut rgba, self.width(), self.height(), scale);
+        }
+        if !ruler {
+            return Ok((encode_rgba_png(width, height, &rgba), width, height));
+        }
+        let (framed_w, framed_h, framed) =
+            frame_with_ruler(&rgba, width, height, self.width(), self.height(), scale)?;
+        Ok((
+            encode_rgba_png(framed_w, framed_h, &framed),
+            framed_w,
+            framed_h,
+        ))
     }
 
     /// One RGBA PNG per frame at scale 1, timeline order.
@@ -855,6 +895,239 @@ fn scale_rgba_masked(
         }
     }
     Ok((out_width, out_height, rgba))
+}
+
+const RULER_PAD: u32 = 20;
+
+const DIGIT_3X5: [[u8; 5]; 10] = [
+    [0b111, 0b101, 0b101, 0b101, 0b111], // 0
+    [0b010, 0b110, 0b010, 0b010, 0b111], // 1
+    [0b111, 0b001, 0b111, 0b100, 0b111], // 2
+    [0b111, 0b001, 0b111, 0b001, 0b111], // 3
+    [0b101, 0b101, 0b111, 0b001, 0b001], // 4
+    [0b111, 0b100, 0b111, 0b001, 0b111], // 5
+    [0b111, 0b100, 0b111, 0b101, 0b111], // 6
+    [0b111, 0b001, 0b010, 0b010, 0b010], // 7
+    [0b111, 0b101, 0b111, 0b101, 0b111], // 8
+    [0b111, 0b101, 0b111, 0b001, 0b111], // 9
+];
+
+fn apply_preview_backdrop(rgba: &mut [u8], width: u16, height: u16, scale: u32) {
+    let scale_usize = scale as usize;
+    let out_stride = usize::from(width) * scale_usize;
+    for y in 0..usize::from(height) {
+        for x in 0..usize::from(width) {
+            let bg: [u8; 3] = if ((x + y) & 1) == 0 {
+                [30, 34, 44]
+            } else {
+                [36, 40, 52]
+            };
+            let x0 = x * scale_usize;
+            let y0 = y * scale_usize;
+            for dy in 0..scale_usize {
+                let row = (y0 + dy) * out_stride;
+                for dx in 0..scale_usize {
+                    let offset = (row + x0 + dx) * 4;
+                    let a = rgba[offset + 3];
+                    if a == 0 {
+                        rgba[offset] = bg[0];
+                        rgba[offset + 1] = bg[1];
+                        rgba[offset + 2] = bg[2];
+                        rgba[offset + 3] = 255;
+                    } else if a < 255 {
+                        let inv = 255 - a;
+                        rgba[offset] = mul_u8(rgba[offset], a) + mul_u8(bg[0], inv);
+                        rgba[offset + 1] = mul_u8(rgba[offset + 1], a) + mul_u8(bg[1], inv);
+                        rgba[offset + 2] = mul_u8(rgba[offset + 2], a) + mul_u8(bg[2], inv);
+                        rgba[offset + 3] = 255;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn blend_grid_pixel(px: &mut [u8], major: bool) {
+    let a = px[3];
+    if a == 0 {
+        let overlay = if major {
+            [95, 110, 140, 176]
+        } else {
+            [110, 120, 145, 96]
+        };
+        px.copy_from_slice(&overlay);
+        return;
+    }
+    let lum = (u32::from(px[0]) * 299 + u32::from(px[1]) * 587 + u32::from(px[2]) * 114) / 1000;
+    let (ink, alpha): ([u8; 3], u8) = if lum > 140 {
+        ([18, 22, 30], if major { 116 } else { 56 })
+    } else {
+        ([235, 240, 250], if major { 108 } else { 48 })
+    };
+    let keep = 255 - alpha;
+    px[0] = mul_u8(px[0], keep) + mul_u8(ink[0], alpha);
+    px[1] = mul_u8(px[1], keep) + mul_u8(ink[1], alpha);
+    px[2] = mul_u8(px[2], keep) + mul_u8(ink[2], alpha);
+}
+
+fn overlay_cell_grid(rgba: &mut [u8], width: u16, height: u16, scale: u32) {
+    let scale_usize = scale as usize;
+    let out_w = usize::from(width) * scale_usize;
+    let out_h = usize::from(height) * scale_usize;
+    for col in 1..usize::from(width) {
+        let major = col % 5 == 0;
+        let px_x = col * scale_usize;
+        for py in 0..out_h {
+            let off = (py * out_w + px_x) * 4;
+            blend_grid_pixel(&mut rgba[off..off + 4], major);
+        }
+    }
+    for row in 1..usize::from(height) {
+        let major = row % 5 == 0;
+        let px_y = row * scale_usize;
+        for px_x in 0..out_w {
+            if px_x % scale_usize == 0 && px_x > 0 {
+                // Avoid double-darkening intersection pixels; upgrade minor to major if needed.
+                if major && (px_x / scale_usize) % 5 != 0 {
+                    let off = (px_y * out_w + px_x) * 4;
+                    blend_grid_pixel(&mut rgba[off..off + 4], true);
+                }
+                continue;
+            }
+            let off = (px_y * out_w + px_x) * 4;
+            blend_grid_pixel(&mut rgba[off..off + 4], major);
+        }
+    }
+}
+
+fn draw_number_3x5(
+    buf: &mut [u8],
+    stride: usize,
+    buf_h: usize,
+    x: usize,
+    y: usize,
+    value: usize,
+    color: [u8; 4],
+) {
+    let text = value.to_string();
+    let mut cursor_x = x;
+    for ch in text.bytes() {
+        if !ch.is_ascii_digit() {
+            continue;
+        }
+        let rows = DIGIT_3X5[usize::from(ch - b'0')];
+        for (dy, bits) in rows.iter().copied().enumerate() {
+            let py = y + dy;
+            if py >= buf_h {
+                continue;
+            }
+            for dx in 0..3usize {
+                if (bits & (1 << (2 - dx))) != 0 {
+                    let px = cursor_x + dx;
+                    if px < stride {
+                        let off = (py * stride + px) * 4;
+                        buf[off..off + 4].copy_from_slice(&color);
+                    }
+                }
+            }
+        }
+        cursor_x += 4;
+    }
+}
+
+fn frame_with_ruler(
+    canvas_rgba: &[u8],
+    canvas_px_w: u32,
+    canvas_px_h: u32,
+    cells_w: u16,
+    cells_h: u16,
+    scale: u32,
+) -> Result<(u32, u32, Vec<u8>), KernelError> {
+    let total_w = canvas_px_w
+        .checked_add(RULER_PAD)
+        .ok_or(KernelError::ExportScale { scale })?;
+    let total_h = canvas_px_h
+        .checked_add(RULER_PAD)
+        .ok_or(KernelError::ExportScale { scale })?;
+    let len = rgba_byte_len(total_w, total_h, scale)?;
+    let mut out = vec![0u8; len];
+    let bg = [20u8, 22, 28, 255];
+    for chunk in out.chunks_exact_mut(4) {
+        chunk.copy_from_slice(&bg);
+    }
+    let pad = RULER_PAD as usize;
+    let stride = total_w as usize;
+    let total_h_usize = total_h as usize;
+    let src_stride = canvas_px_w as usize;
+    for py in 0..canvas_px_h as usize {
+        let src_start = py * src_stride * 4;
+        let dst_start = ((pad + py) * stride + pad) * 4;
+        out[dst_start..dst_start + src_stride * 4]
+            .copy_from_slice(&canvas_rgba[src_start..src_start + src_stride * 4]);
+    }
+
+    let border = [85u8, 96, 120, 255];
+    for px in (pad - 1)..stride {
+        let off = ((pad - 1) * stride + px) * 4;
+        out[off..off + 4].copy_from_slice(&border);
+    }
+    for py in (pad - 1)..total_h_usize {
+        let off = (py * stride + (pad - 1)) * 4;
+        out[off..off + 4].copy_from_slice(&border);
+    }
+
+    let label_step: usize = if scale >= 3 {
+        5
+    } else if scale == 2 {
+        10
+    } else {
+        20
+    };
+    let tick_major = [180u8, 195, 220, 255];
+    let tick_minor = [95u8, 108, 132, 255];
+    let label_color = [215u8, 224, 240, 255];
+    let scale_usize = scale as usize;
+
+    for col in 0..usize::from(cells_w) {
+        let px = pad + col * scale_usize;
+        if col % 5 == 0 {
+            for ty in (pad - 5)..(pad - 1) {
+                let off = (ty * stride + px) * 4;
+                out[off..off + 4].copy_from_slice(&tick_major);
+            }
+        } else if scale >= 4 {
+            for ty in (pad - 3)..(pad - 1) {
+                let off = (ty * stride + px) * 4;
+                out[off..off + 4].copy_from_slice(&tick_minor);
+            }
+        }
+        if col % label_step == 0 {
+            draw_number_3x5(&mut out, stride, total_h_usize, px, 6, col, label_color);
+        }
+    }
+
+    for row in 0..usize::from(cells_h) {
+        let py = pad + row * scale_usize;
+        if row % 5 == 0 {
+            for tx in (pad - 5)..(pad - 1) {
+                let off = (py * stride + tx) * 4;
+                out[off..off + 4].copy_from_slice(&tick_major);
+            }
+        } else if scale >= 4 {
+            for tx in (pad - 3)..(pad - 1) {
+                let off = (py * stride + tx) * 4;
+                out[off..off + 4].copy_from_slice(&tick_minor);
+            }
+        }
+        if row % label_step == 0 {
+            let digits = row.to_string().len();
+            let text_w = digits * 4 - 1;
+            let lx = (pad - 6).saturating_sub(text_w);
+            draw_number_3x5(&mut out, stride, total_h_usize, lx, py, row, label_color);
+        }
+    }
+
+    Ok((total_w, total_h, out))
 }
 
 /// Repeats each RGBA cell into a `scale` by `scale` block. Scale 1 clones `rgba`.

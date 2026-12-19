@@ -1853,6 +1853,90 @@ impl Document {
         Ok(())
     }
 
+    /// Fills an axis-aligned rectangle on the active layer of the active frame
+    /// with a canvas-anchored 2x2 ordered dither between `color_index` and
+    /// `alt_color_index`.
+    ///
+    /// Bounds, selection masking, palette-index resolution, and undo grouping
+    /// match [`Self::fill_rect`]. When `only_index` is `Some(target)`, cells
+    /// whose current stored index on that layer differs from `target` (or carry
+    /// an explicit polish erase when `target != 0`) are skipped so shading
+    /// stays inside an existing flat silhouette without overwriting outlines.
+    #[allow(clippy::too_many_arguments)]
+    pub fn dither_rect(
+        &mut self,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        color_index: u8,
+        alt_color_index: u8,
+        pattern: crate::DitherPattern,
+        only_index: Option<u8>,
+    ) -> Result<(), KernelError> {
+        self.dither_rect_on(
+            self.active_layer,
+            x,
+            y,
+            width,
+            height,
+            color_index,
+            alt_color_index,
+            pattern,
+            only_index,
+        )
+    }
+
+    /// [`Self::dither_rect`] on one layer. Does not change the active layer.
+    #[allow(clippy::too_many_arguments)]
+    pub fn dither_rect_on(
+        &mut self,
+        layer: usize,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        color_index: u8,
+        alt_color_index: u8,
+        pattern: crate::DitherPattern,
+        only_index: Option<u8>,
+    ) -> Result<(), KernelError> {
+        let color_index = self.resolve_paint_index(color_index)?;
+        let alt_color_index = self.resolve_paint_index(alt_color_index)?;
+        let layer = self.layer_or_err(layer)?;
+        let (x1, y1) = self.inclusive_rect(x, y, width, height)?;
+        let frame = self.active;
+        let mut changes = Vec::new();
+        for row in y..=y1 {
+            let row_offset = pixel_len(self.width, row);
+            for col in x..=x1 {
+                if !self.accepts_write(col, row) {
+                    continue;
+                }
+                let offset = row_offset + usize::from(col);
+                let before = self.frames[frame].layer_pixels(layer)[offset];
+                let erased = self.frames[frame].layer_erase(layer)[offset] != 0;
+                if let Some(target) = only_index {
+                    let effective = if erased { TRANSPARENT_INDEX } else { before };
+                    if effective != target {
+                        continue;
+                    }
+                }
+                let chosen = if pattern.uses_alt(col, row) {
+                    alt_color_index
+                } else {
+                    color_index
+                };
+                if before == chosen && !erased {
+                    continue;
+                }
+                self.put_index(frame, layer, offset, chosen, &mut changes);
+            }
+        }
+        self.history.record_group(changes);
+        Ok(())
+    }
+
     /// Sets an axis-aligned rectangle on the active frame to [`TRANSPARENT_INDEX`].
     ///
     /// Bounds match [`Self::fill_rect`]: a zero edge or any cell outside the

@@ -159,6 +159,50 @@ pub fn eprint_frame(frame: &AsciiFrame) {
     }
 }
 
+/// Prints the grid with 0-based column and row rulers to stderr. Stdout stays JSON.
+pub fn eprint_frame_with_ruler(frame: &AsciiFrame) {
+    let stack = match frame.layer {
+        Some(layer) => format!(" layer {layer}"),
+        None if frame.layer_count > 1 => " composite".to_string(),
+        None => String::new(),
+    };
+    if frame.frame == frame.active_frame {
+        eprintln!(
+            "pixelforge: preview {}x{} frame {}{stack} (ruler)",
+            frame.width, frame.height, frame.frame
+        );
+    } else {
+        eprintln!(
+            "pixelforge: preview {}x{} frame {} active {}{stack} (ruler)",
+            frame.width, frame.height, frame.frame, frame.active_frame
+        );
+    }
+    let w = usize::from(frame.width);
+    let mut header = vec![b' '; w + 4];
+    for col in (0..w).step_by(5) {
+        let label = col.to_string();
+        for (i, ch) in label.bytes().enumerate() {
+            if col + i < header.len() {
+                header[col + i] = ch;
+            }
+        }
+    }
+    let header_str = String::from_utf8_lossy(&header);
+    eprintln!("     {}", header_str.trim_end());
+    let mut ticks = String::with_capacity(w);
+    for col in 0..w {
+        ticks.push(if col % 5 == 0 { '|' } else { '.' });
+    }
+    eprintln!("     {ticks}");
+    for (y, row) in frame.rows.iter().enumerate() {
+        eprintln!("{y:>3} |{row}");
+    }
+    eprintln!("pixelforge: legend {}", legend_line(frame));
+    if frame.scoped {
+        eprintln!("pixelforge: # = protect, outside the mask");
+    }
+}
+
 fn legend_line(frame: &AsciiFrame) -> String {
     frame
         .legend

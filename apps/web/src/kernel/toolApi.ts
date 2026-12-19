@@ -15,6 +15,7 @@ export const TOOL_NAMES = [
   "scene",
   "paint",
   "fillRect",
+  "ditherRect",
   "strokeRect",
   "line",
   "ellipse",

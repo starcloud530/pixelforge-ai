@@ -377,9 +377,20 @@ pub enum Command {
         layer: Option<u32>,
         /// Side-by-side PNG. Left is the unquantized RGBA composite. Right is
         /// the palette color of the indices `layer flatten` would write for
-        /// this frame. Does not change the project. Omit `--layer` and any mask.
-        #[arg(long, conflicts_with = "layer")]
+        /// this frame. Does not change the project. Omit `--layer`, `--grid`,
+        /// `--ruler`, and any mask.
+        #[arg(long, conflicts_with_all = ["layer", "grid", "ruler"])]
         compare: bool,
+        /// Overlay 1px cell grid lines and 5-cell major lines on the preview PNG
+        /// when `--scale` is at least 4. Does not change the project.
+        #[arg(long)]
+        grid: bool,
+        /// Add a 20px top/left coordinate ruler bar, dark backdrop for
+        /// transparent cells, cell grid lines (when `--scale` is at least 4) on
+        /// the preview PNG, and row/column coordinates on stderr. Does not
+        /// change the project.
+        #[arg(long)]
+        ruler: bool,
         #[command(flatten)]
         scope: ScopeArgs,
     },
@@ -452,6 +463,13 @@ pub enum Command {
     /// One undo step. The rectangle must lie entirely inside the canvas.
     /// Does not write RGB. A locked palette still allows this.
     FillRect(FillRectArgs),
+    /// Fill an axis-aligned rectangle with a canvas-anchored 2x2 ordered dither.
+    ///
+    /// Alternates `--color-index` and `--alt-color-index` using `checker` (50%),
+    /// `bayer25` (25% alt), or `bayer75` (75% alt). Optional `--only-index`
+    /// restricts writes to cells currently holding that index so shading stays
+    /// inside a flat block without overwriting outlines. One undo step.
+    DitherRect(DitherRectArgs),
     /// Draw the border of an axis-aligned rectangle. The interior stays.
     ///
     /// One undo step. The rectangle must lie entirely inside the canvas.
@@ -804,6 +822,45 @@ pub struct FillRectArgs {
     /// Palette index to store. Index 0 is refused.
     #[arg(long)]
     pub color_index: u8,
+    /// Layer to edit. Defaults to the active layer. Does not select it.
+    #[arg(long)]
+    pub layer: Option<u32>,
+    /// Add changed count and dirty bbox to the JSON result.
+    #[arg(long)]
+    pub dirty: bool,
+    /// After the edit, print an ASCII view of the active frame on stderr.
+    #[arg(long)]
+    pub preview: bool,
+}
+
+#[derive(Args)]
+pub struct DitherRectArgs {
+    #[command(flatten)]
+    pub doc: ProjectArgs,
+    /// Left column, from 0.
+    #[arg(long)]
+    pub x: u16,
+    /// Top row, from 0.
+    #[arg(long)]
+    pub y: u16,
+    /// Width in cells, from 1.
+    #[arg(long)]
+    pub width: u16,
+    /// Height in cells, from 1.
+    #[arg(long)]
+    pub height: u16,
+    /// Primary opaque palette index. Index 0 is refused.
+    #[arg(long)]
+    pub color_index: u8,
+    /// Secondary opaque palette index placed on dither cells. Index 0 is refused.
+    #[arg(long)]
+    pub alt_color_index: u8,
+    /// Canvas-anchored 2x2 pattern: `checker` (default), `bayer25`, or `bayer75`.
+    #[arg(long, default_value = "checker")]
+    pub pattern: String,
+    /// Only write cells on the target layer whose current stored index equals this value.
+    #[arg(long)]
+    pub only_index: Option<u8>,
     /// Layer to edit. Defaults to the active layer. Does not select it.
     #[arg(long)]
     pub layer: Option<u32>,

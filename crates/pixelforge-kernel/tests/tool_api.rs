@@ -696,7 +696,7 @@ fn export_scale_is_nearest_neighbor_and_defaults_to_one() {
 
 #[test]
 fn every_catalog_name_is_a_known_tool() {
-    assert_eq!(TOOL_NAMES.len(), 94);
+    assert_eq!(TOOL_NAMES.len(), 95);
     for name in TOOL_NAMES {
         let mut document = doc();
         let response = call(&mut document, json!({ "tool": name }));
@@ -704,6 +704,56 @@ fn every_catalog_name_is_a_known_tool() {
         assert_ne!(code, Some("UnknownTool"), "{name}: {response}");
         assert_ne!(code, Some("InvalidRequest"), "{name}: {response}");
     }
+}
+
+#[test]
+fn dither_rect_anchors_phase_respects_only_index_and_preview_ruler_pads_png() {
+    let mut document = Document::new(8, 8).unwrap();
+    tool(
+        &mut document,
+        "fillRect",
+        json!({"x": 1, "y": 1, "width": 6, "height": 6, "colorIndex": 1}),
+    );
+    tool(
+        &mut document,
+        "fillRect",
+        json!({"x": 2, "y": 2, "width": 4, "height": 4, "colorIndex": 2}),
+    );
+    // Dither across the outline+interior box, restricted to onlyIndex=2 so outline index=1 stays untouched.
+    let dither = tool(
+        &mut document,
+        "ditherRect",
+        json!({
+            "x": 1, "y": 1, "width": 6, "height": 6,
+            "colorIndex": 2, "altColorIndex": 3,
+            "pattern": "checker",
+            "onlyIndex": 2,
+            "reportDirty": true
+        }),
+    );
+    assert_eq!(dither["changed"], json!(8));
+    let pixels = tool(&mut document, "inspect", json!({}))["pixels"].clone();
+    // Outline at (1, 1) must stay 1.
+    assert_eq!(pixels[9], json!(1));
+    // Interior (2, 2) even sum -> 2; (3, 2) odd sum -> 3.
+    assert_eq!(pixels[18], json!(2));
+    assert_eq!(pixels[19], json!(3));
+
+    // Preview with ruler adds 20px top/left coordinate margin without mutating pixels or undo.
+    let ruled = tool(
+        &mut document,
+        "previewFrame",
+        json!({"scale": 6, "ruler": true}),
+    );
+    assert_eq!(ruled["pngWidth"], json!(8 * 6 + 20));
+    assert_eq!(ruled["pngHeight"], json!(8 * 6 + 20));
+    assert_eq!(ruled["grid"], json!(true));
+    assert_eq!(ruled["ruler"], json!(true));
+
+    // Single undo restores the flat index=2 interior.
+    tool(&mut document, "undo", json!({}));
+    let restored = tool(&mut document, "inspect", json!({}))["pixels"].clone();
+    assert_eq!(restored[2 * 8 + 3], json!(2));
 }
 
 #[test]

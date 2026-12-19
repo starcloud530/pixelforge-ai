@@ -175,7 +175,7 @@ When several assets share a palette, canvas size or animation convention, record
 
 ### Build a silhouette { #pixelforge-draw }
 
-Start with one opaque color and check whether the subject reads at game scale. Add the large masses of clothing, skin or machinery before small details. Compare each pass with `preview --scale 4`.
+Start with one opaque color and check whether the subject reads at game scale. Add the large masses of clothing, skin or machinery before small details, and use `dither-rect --only-index` for 2×2 ordered shading transitions instead of stamping single cells. Compare each pass with `preview --scale 6 --ruler` to read exact `(x, y)` cell coordinates.
 
 ### Reuse a pose { #shortest-edit-path }
 

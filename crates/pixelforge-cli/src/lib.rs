@@ -39,10 +39,10 @@ use base64::Engine;
 
 use crate::cli::{
     AnchorCmd, BakeArgs, BlitRectArgs, Cli, Command, ConstraintCmd, ConvertPaletteMode, CurveCmd,
-    DirectionCmd, EllipseArgs, EngineCmd, EraseRectArgs, ExportCmd, FillRectArgs, FlipArgs,
-    FloodArgs, FrameCmd, ImportMode, LayerCmd, LineArgs, MaskArgs, MaskCmd, PaintArgs, PaletteCmd,
-    PartCmd, PolygonArgs, ProjectArgs, ReplaceIndexArgs, ResizeArgs, RotateArgs, ScopeArgs,
-    SelectionCmd, SkillsCmd, StrokeRectArgs, TagCmd,
+    DirectionCmd, DitherRectArgs, EllipseArgs, EngineCmd, EraseRectArgs, ExportCmd, FillRectArgs,
+    FlipArgs, FloodArgs, FrameCmd, ImportMode, LayerCmd, LineArgs, MaskArgs, MaskCmd, PaintArgs,
+    PaletteCmd, PartCmd, PolygonArgs, ProjectArgs, ReplaceIndexArgs, ResizeArgs, RotateArgs,
+    ScopeArgs, SelectionCmd, SkillsCmd, StrokeRectArgs, TagCmd,
 };
 use crate::failure::CliFailure;
 use crate::output::{annotate_revision, emit, print_line, request_tool_name, tool_refusal};
@@ -159,6 +159,8 @@ fn execute(cli: Cli) -> i32 {
             output,
             layer,
             compare,
+            grid,
+            ruler,
             scope,
         } => cmd_preview(
             &doc,
@@ -167,6 +169,8 @@ fn execute(cli: Cli) -> i32 {
             output.as_deref(),
             layer,
             compare,
+            grid,
+            ruler,
             &scope,
         ),
         Command::Play {
@@ -194,6 +198,7 @@ fn execute(cli: Cli) -> i32 {
         } => cmd_call(&doc, request, request_file.as_deref(), preview),
         Command::Paint(args) => cmd_paint(args),
         Command::FillRect(args) => cmd_fill_rect(args),
+        Command::DitherRect(args) => cmd_dither_rect(args),
         Command::StrokeRect(args) => cmd_stroke_rect(args),
         Command::Line(args) => cmd_line(args),
         Command::Ellipse(args) => cmd_ellipse(args),
@@ -504,6 +509,29 @@ fn cmd_fill_rect(args: FillRectArgs) -> i32 {
                 ),
                 args.dirty,
             ),
+        )],
+        args.preview,
+    )
+}
+
+fn cmd_dither_rect(args: DitherRectArgs) -> i32 {
+    let mut params = json!({
+        "x": args.x,
+        "y": args.y,
+        "width": args.width,
+        "height": args.height,
+        "colorIndex": args.color_index,
+        "altColorIndex": args.alt_color_index,
+        "pattern": args.pattern,
+    });
+    if let Some(only) = args.only_index {
+        params["onlyIndex"] = json!(only);
+    }
+    apply_with(
+        &args.doc,
+        vec![request(
+            "ditherRect",
+            with_dirty(with_layer(params, args.layer), args.dirty),
         )],
         args.preview,
     )
@@ -1053,6 +1081,7 @@ fn cmd_resize(args: ResizeArgs) -> i32 {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_preview(
     doc: &ProjectArgs,
     frame: Option<u32>,
@@ -1060,6 +1089,8 @@ fn cmd_preview(
     output: Option<&Path>,
     layer: Option<u32>,
     compare: bool,
+    grid: bool,
+    ruler: bool,
     scope: &ScopeArgs,
 ) -> i32 {
     if compare && scope_requested(scope) {
@@ -1081,6 +1112,12 @@ fn cmd_preview(
     }
     if compare {
         params["compare"] = json!(true);
+    }
+    if grid {
+        params["grid"] = json!(true);
+    }
+    if ruler {
+        params["ruler"] = json!(true);
     }
     scope_params(&mut params, scope);
     let response = session.call(&request("previewFrame", params));
@@ -1135,6 +1172,8 @@ fn cmd_preview(
             "mask",
             "protected",
             "compare",
+            "grid",
+            "ruler",
             "panels",
             "flattenPixels",
             "flattenRows",
@@ -1159,7 +1198,11 @@ fn cmd_preview(
     if !print_line(&line) {
         return 2;
     }
-    preview::eprint_frame(&ascii);
+    if ruler {
+        preview::eprint_frame_with_ruler(&ascii);
+    } else {
+        preview::eprint_frame(&ascii);
+    }
     if compare {
         eprintln!(
             "pixelforge: compare PNG left = unquantized RGBA, right = palette color of the indices layer flatten would write; project unchanged"

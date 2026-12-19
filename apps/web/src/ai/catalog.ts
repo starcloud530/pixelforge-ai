@@ -76,6 +76,27 @@ const BY_NAME = {
     },
     ["x", "y", "width", "height", "colorIndex"],
   ),
+  ditherRect: tool(
+    "ditherRect",
+    "Fill an axis-aligned rectangle on the active frame with a canvas-anchored 2x2 ordered dither between two existing opaque palette indices. pattern is checker (50%, default), bayer25 (25% altColorIndex), or bayer75 (75% altColorIndex). Optional onlyIndex restricts writes to cells currently holding that index so shading stays inside a flat silhouette without overwriting outlines. One undo step. A locked palette still allows this. Cells outside the stored selection are skipped.",
+    {
+      x: int("Left column, 0-based.", 0, 65535),
+      y: int("Top row, 0-based.", 0, 65535),
+      width: int("Width in cells, at least 1.", 1, 65535),
+      height: int("Height in cells, at least 1.", 1, 65535),
+      colorIndex: int("Primary opaque palette index.", 1, 255),
+      altColorIndex: int("Secondary opaque palette index placed on dither cells.", 1, 255),
+      pattern: {
+        type: "string",
+        enum: ["checker", "bayer25", "bayer75"],
+        description: "Canvas-anchored 2x2 pattern. Default checker.",
+      },
+      onlyIndex: int("Only write cells whose current stored index on the target layer equals this index.", 0, 255),
+      layer: int("Layer to edit. Omit for the active layer. Does not select it.", 0, 4294967295),
+      reportDirty: REPORT_DIRTY,
+    },
+    ["x", "y", "width", "height", "colorIndex", "altColorIndex"],
+  ),
   strokeRect: tool(
     "strokeRect",
     "Draw the border of an axis-aligned rectangle on the active frame. The interior stays. One undo step. A width or height of 1 draws that whole line. A locked palette still allows this. The rectangle must lie entirely inside the canvas. Index 0 is refused. Cells outside the stored selection are skipped.",
@@ -839,7 +860,17 @@ const BY_NAME = {
       compare: {
         type: "boolean",
         description:
-          "When true, PNG is unquantized RGBA beside the indices flatten would write. Does not flatten. Omit layer and any mask.",
+          "When true, PNG is unquantized RGBA beside the indices flatten would write. Does not flatten. Omit layer, grid, ruler, and any mask.",
+      },
+      grid: {
+        type: "boolean",
+        description:
+          "When true and scale >= 4, overlay 1px cell grid lines and 5-cell major lines on the preview PNG without changing the document.",
+      },
+      ruler: {
+        type: "boolean",
+        description:
+          "When true, add a 20px top/left coordinate ruler bar with 5-cell ticks, dark backdrop for transparent cells, and cell grid lines (when scale >= 4). Does not change the document.",
       },
       selection: {
         type: "boolean",

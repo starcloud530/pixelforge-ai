@@ -800,6 +800,7 @@ fn tools_lists_the_kernel_catalog() {
         .collect();
     assert!(names.contains(&"paint"));
     assert!(names.contains(&"fillRect"));
+    assert!(names.contains(&"ditherRect"));
     assert!(names.contains(&"strokeRect"));
     assert!(names.contains(&"line"));
     assert!(names.contains(&"ellipse"));
