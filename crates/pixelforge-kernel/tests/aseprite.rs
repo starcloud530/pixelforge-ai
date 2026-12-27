@@ -642,6 +642,37 @@ fn vertical_flip_and_rotation_follow_the_horizontal_flip_rules() {
     assert_eq!(document.layer_pixels(0, 0).unwrap(), before.as_slice());
 }
 
+#[test]
+fn rejects_oversized_compressed_cel_zlib_bomb() {
+    // Declare a 16x16 cel (256 bytes expected), but compress a 4 MiB stream of zeros.
+    let bomb = vec![0u8; 4 * 1024 * 1024];
+    let colors = [[0, 0, 0, 0], [255, 0, 0, 255]];
+    let frame0 = frame(
+        100,
+        &[
+            layer("base", 1, 0, 0, 255),
+            palette(&colors),
+            cel(CelArgs {
+                layer_index: 0,
+                x: 0,
+                y: 0,
+                width: 16,
+                height: 16,
+                pixels: &bomb,
+                opacity: 255,
+                z: 0,
+                compressed: true,
+            }),
+        ],
+    );
+    let bytes = file(16, 16, 8, 0, 100, 1, &[frame0]);
+    let err = Document::from_aseprite(&bytes).unwrap_err();
+    assert!(
+        matches!(err, KernelError::AsepriteFile { reason } if reason.contains("length")),
+        "expected length mismatch error, got {err:?}"
+    );
+}
+
 fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
