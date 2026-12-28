@@ -482,8 +482,11 @@ fn read_indices(
 
 fn inflate(src: &[u8], expected: usize) -> Result<Vec<u8>, KernelError> {
     let mut decoder = ZlibDecoder::new(src);
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(expected);
+    let limit = (expected as u64).saturating_add(1);
     decoder
+        .by_ref()
+        .take(limit)
         .read_to_end(&mut out)
         .map_err(|_| ase("zlib inflate failed"))?;
     if out.len() != expected {
